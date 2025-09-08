@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bouncing Balls Animation</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 10px;
+            background-color: #222;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        
+        .container {
+            text-align: center;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        h1 {
+            color: white;
+            margin: 10px 0;
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+        }
+        
+        .score {
+            color: white;
+            font-size: clamp(1rem, 3vw, 1.5rem);
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        
+        canvas {
+            border: 3px solid #fff;
+            background-color: #000;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+            max-width: 95vw;
+            max-height: 70vh;
+        }
+        
+        .controls {
+            margin-top: 15px;
+            flex-wrap: wrap;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        button {
+            background-color: #4CAF50;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: clamp(0.9rem, 2.5vw, 1rem);
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background-color 0.3s;
+            min-width: 80px;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+        
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 5px;
+            }
+            
+            h1 {
+                margin: 5px 0;
+            }
+            
+            canvas {
+                max-height: 60vh;
+            }
+            
+            .controls {
+                margin-top: 10px;
+            }
+            
+            button {
+                padding: 8px 16px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Bouncing Balls Game</h1>
+        <div class="score">Score: <span id="scoreValue">0</span> / 16</div>
+        <canvas id="canvas"></canvas>
+        <div class="controls">
+            <button id="startBtn">Start Game</button>
+            <button id="stopBtn" disabled>Pause</button>
+            <button id="resetBtn">Reset Game</button>
+        </div>
+    </div>
+
+    <script>
+        // Get canvas and context
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Control buttons
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        // Animation variables
+        let animationId;
+        let isAnimating = false;
+        
+        // Responsive canvas variables
+        let canvasScale = 1;
+        
+        // Game variables
+        let score = 0;
+        let clickedBalls = [];
+        let particles = [];
+        let gameComplete = false;
+        
+        // Audio context for sound generation
+        let audioContext;
+        
+        // Initialize audio context
+        function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            } catch (e) {
+                console.log('Web Audio API not supported');
+            }
+        }
+        
+        // Animal sound generation functions
+        function playAnimalSound() {
+            if (!audioContext) return;
+            
+            const animalSounds = [
+                () => playMeow(),      // Cat
+                () => playWoof(),      // Dog  
+                () => playMoo(),       // Cow
+                () => playOink(),      // Pig
+                () => playNeigh(),     // Horse
+                () => playRoar(),      // Lion
+                () => playChirp(),     // Bird
+                () => playBaa()        // Sheep
+            ];
+            
+            // Pick a random animal sound
+            const randomSound = animalSounds[Math.floor(Math.random() * animalSounds.length)];
+            randomSound();
+        }
+        
+        // Cat meow sound
+        function playMeow() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(600, audioContext.currentTime + 0.1);
+            oscillator.frequency.exponentialRampToValueAtTime(900, audioContext.currentTime + 0.2);
+            oscillator.frequency.exponentialRampToValueAtTime(400, audioContext.currentTime + 0.4);
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.5);
+        }
+        
+        // Dog woof sound
+        function playWoof() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'square';
+            oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.1);
+            
+            gainNode.gain.setValueAtTime(0.4, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.2);
+        }
+        
+        // Cow moo sound
+        function playMoo() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(100, audioContext.currentTime + 0.5);
+            oscillator.frequency.linearRampToValueAtTime(200, audioContext.currentTime + 1.0);
+            oscillator.frequency.linearRampToValueAtTime(80, audioContext.currentTime + 1.5);
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1.5);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 1.5);
+        }
+        
+        // Pig oink sound
+        function playOink() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(300, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(150, audioContext.currentTime + 0.05);
+            oscillator.frequency.exponentialRampToValueAtTime(400, audioContext.currentTime + 0.1);
+            oscillator.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.2);
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.3);
+        }
+        
+        // Horse neigh sound
+        function playNeigh() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(800, audioContext.currentTime + 0.3);
+            oscillator.frequency.linearRampToValueAtTime(200, audioContext.currentTime + 0.6);
+            oscillator.frequency.linearRampToValueAtTime(600, audioContext.currentTime + 0.9);
+            oscillator.frequency.linearRampToValueAtTime(300, audioContext.currentTime + 1.2);
+            
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1.2);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 1.2);
+        }
+        
+        // Lion roar sound
+        function playRoar() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(80, audioContext.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(200, audioContext.currentTime + 0.2);
+            oscillator.frequency.linearRampToValueAtTime(60, audioContext.currentTime + 0.8);
+            
+            gainNode.gain.setValueAtTime(0.4, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1.0);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 1.0);
+        }
+        
+        // Bird chirp sound
+        function playChirp() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(2000, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(3000, audioContext.currentTime + 0.05);
+            oscillator.frequency.exponentialRampToValueAtTime(1800, audioContext.currentTime + 0.1);
+            oscillator.frequency.exponentialRampToValueAtTime(2500, audioContext.currentTime + 0.15);
+            
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.2);
+        }
+        
+        // Sheep baa sound
+        function playBaa() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(250, audioContext.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(300, audioContext.currentTime + 0.2);
+            oscillator.frequency.linearRampToValueAtTime(200, audioContext.currentTime + 0.6);
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.8);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.8);
+        }
+        
+        // Set canvas size responsively
+        function setCanvasSize() {
+            const containerWidth = window.innerWidth * 0.95;
+            const containerHeight = window.innerHeight * 0.7;
+            const maxWidth = 1200;
+            const maxHeight = 800;
+            const minWidth = 400;
+            const minHeight = 300;
+            
+            // Calculate responsive dimensions maintaining aspect ratio
+            let canvasWidth = Math.min(containerWidth, maxWidth);
+            let canvasHeight = Math.min(containerHeight, maxHeight);
+            
+            // Maintain 4:3 aspect ratio
+            const aspectRatio = 4 / 3;
+            if (canvasWidth / canvasHeight > aspectRatio) {
+                canvasWidth = canvasHeight * aspectRatio;
+            } else {
+                canvasHeight = canvasWidth / aspectRatio;
+            }
+            
+            // Ensure minimum size
+            canvasWidth = Math.max(canvasWidth, minWidth);
+            canvasHeight = Math.max(canvasHeight, minHeight);
+            
+            // Scale for high DPI displays
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = canvasWidth * dpr;
+            canvas.height = canvasHeight * dpr;
+            canvas.style.width = canvasWidth + 'px';
+            canvas.style.height = canvasHeight + 'px';
+            
+            // Scale context for high DPI
+            ctx.scale(dpr, dpr);
+            canvasScale = dpr;
+            
+            return { width: canvasWidth, height: canvasHeight, changed: true };
+        }
+        
+        // Ball colors
+        const colors = ['red', 'orange', 'green', 'white', 'pink'];
+        
+        // Particle class for vanishing effects
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.life = 1.0;
+                this.decay = 0.02;
+                this.size = Math.random() * 8 + 2;
+                this.color = color;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+                this.size *= 0.99;
+                this.vy += 0.1; // gravity
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            
+            isDead() {
+                return this.life <= 0;
+            }
+        }
+        
+        // Ball class
+        class Ball {
+            constructor(x, y, radius, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.mass = radius * 0.1; // Mass proportional to radius
+                this.vx = (Math.random() - 0.5) * 8; // Random velocity between -4 and 4
+                this.vy = (Math.random() - 0.5) * 8;
+                this.minSpeed = 2;
+                this.maxSpeed = 6;
+                
+                // Ensure minimum speed
+                if (Math.abs(this.vx) < this.minSpeed) {
+                    this.vx = this.vx < 0 ? -this.minSpeed : this.minSpeed;
+                }
+                if (Math.abs(this.vy) < this.minSpeed) {
+                    this.vy = this.vy < 0 ? -this.minSpeed : this.minSpeed;
+                }
+            }
+            
+            update() {
+                // Get current canvas dimensions
+                const canvasWidth = parseFloat(canvas.style.width) || canvas.width;
+                const canvasHeight = parseFloat(canvas.style.height) || canvas.height;
+                
+                // Update position
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                // Bounce off walls
+                if (this.x + this.radius > canvasWidth || this.x - this.radius < 0) {
+                    this.vx = -this.vx;
+                    // Keep ball within bounds
+                    this.x = Math.max(this.radius, Math.min(canvasWidth - this.radius, this.x));
+                }
+                
+                if (this.y + this.radius > canvasHeight || this.y - this.radius < 0) {
+                    this.vy = -this.vy;
+                    // Keep ball within bounds
+                    this.y = Math.max(this.radius, Math.min(canvasHeight - this.radius, this.y));
+                }
+                
+                // Limit speed
+                this.vx = Math.max(-this.maxSpeed, Math.min(this.maxSpeed, this.vx));
+                this.vy = Math.max(-this.maxSpeed, Math.min(this.maxSpeed, this.vy));
+            }
+            
+            // Check collision with another ball
+            checkCollision(other) {
+                const dx = other.x - this.x;
+                const dy = other.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                return distance < (this.radius + other.radius);
+            }
+            
+            // Handle collision with another ball
+            handleCollision(other) {
+                const dx = other.x - this.x;
+                const dy = other.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < (this.radius + other.radius)) {
+                    // Calculate collision normal
+                    const nx = dx / distance;
+                    const ny = dy / distance;
+                    
+                    // Separate balls to prevent overlap
+                    const overlap = (this.radius + other.radius) - distance;
+                    const separationX = nx * overlap * 0.5;
+                    const separationY = ny * overlap * 0.5;
+                    
+                    this.x -= separationX;
+                    this.y -= separationY;
+                    other.x += separationX;
+                    other.y += separationY;
+                    
+                    // Calculate relative velocity
+                    const dvx = other.vx - this.vx;
+                    const dvy = other.vy - this.vy;
+                    
+                    // Calculate relative velocity in collision normal direction
+                    const dvn = dvx * nx + dvy * ny;
+                    
+                    // Do not resolve if velocities are separating
+                    if (dvn > 0) return;
+                    
+                    // Calculate collision impulse
+                    const impulse = 2 * dvn / (this.mass + other.mass);
+                    
+                    // Update velocities
+                    this.vx += impulse * other.mass * nx;
+                    this.vy += impulse * other.mass * ny;
+                    other.vx -= impulse * this.mass * nx;
+                    other.vy -= impulse * this.mass * ny;
+                    
+                    // Add some energy damping to prevent infinite bouncing
+                    const damping = 0.98;
+                    this.vx *= damping;
+                    this.vy *= damping;
+                    other.vx *= damping;
+                    other.vy *= damping;
+                }
+            }
+            
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.closePath();
+            }
+            
+            // Check if a point (mouse click) is inside this ball
+            containsPoint(mouseX, mouseY) {
+                const dx = mouseX - this.x;
+                const dy = mouseY - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                // Make click detection slightly more generous (add 5 pixels to radius)
+                return distance <= (this.radius + 5);
+            }
+            
+            // Create explosion particles when ball is clicked
+            explode() {
+                const particleCount = 15;
+                for (let i = 0; i < particleCount; i++) {
+                    particles.push(new Particle(this.x, this.y, this.color));
+                }
+            }
+        }
+        
+        // Create balls array
+        let balls = [];
+        
+        // Function to scale balls when canvas resizes
+        function scaleBalls(oldWidth, oldHeight, newWidth, newHeight) {
+            const scaleX = newWidth / oldWidth;
+            const scaleY = newHeight / oldHeight;
+            
+            balls.forEach(ball => {
+                // Scale position
+                ball.x *= scaleX;
+                ball.y *= scaleY;
+                
+                // Scale velocity proportionally to maintain relative speed
+                ball.vx *= Math.min(scaleX, scaleY);
+                ball.vy *= Math.min(scaleX, scaleY);
+                
+                // Ensure balls stay within new bounds
+                ball.x = Math.max(ball.radius, Math.min(newWidth - ball.radius, ball.x));
+                ball.y = Math.max(ball.radius, Math.min(newHeight - ball.radius, ball.y));
+            });
+        }
+        
+        // Initialize balls
+        function createBalls() {
+            balls = [];
+            const numBalls = 20; // 2 red, 2 orange, 2 green, 2 white, 8 pink (total 16 balls)
+            
+            // Get current canvas dimensions
+            const canvasWidth = parseFloat(canvas.style.width) || canvas.width;
+            const canvasHeight = parseFloat(canvas.style.height) || canvas.height;
+            
+            // Create 2 balls for each of the first 4 colors
+            for (let i = 0; i < 8; i++) {
+                const radius = 20 + Math.random() * 15; // Random radius between 20-35
+                const color = colors[i % 4]; // Only use first 4 colors (red, orange, green, white)
+                
+                // Ensure balls start within canvas bounds
+                const x = radius + Math.random() * (canvasWidth - 2 * radius);
+                const y = radius + Math.random() * (canvasHeight - 2 * radius);
+                
+                balls.push(new Ball(x, y, radius, color));
+            }
+            
+            // Create 8 pink balls
+            for (let i = 0; i < 8; i++) {
+                const radius = 20 + Math.random() * 15; // Random radius between 20-35
+                const color = 'pink';
+                
+                // Ensure balls start within canvas bounds
+                const x = radius + Math.random() * (canvasWidth - 2 * radius);
+                const y = radius + Math.random() * (canvasHeight - 2 * radius);
+                
+                balls.push(new Ball(x, y, radius, color));
+            }
+        }
+        
+        // Function to change page background color
+        function changePageColor(color) {
+            document.body.style.transition = 'background-color 0.5s ease';
+            switch(color) {
+                case 'red':
+                    document.body.style.backgroundColor = '#8B0000';
+                    break;
+                case 'orange':
+                    document.body.style.backgroundColor = '#FF6600';
+                    break;
+                case 'green':
+                    document.body.style.backgroundColor = '#006400';
+                    break;
+                case 'white':
+                    document.body.style.backgroundColor = '#F0F0F0';
+                    document.querySelector('h1').style.color = '#333';
+                    document.querySelector('.score').style.color = '#333';
+                    break;
+                case 'pink':
+                    document.body.style.backgroundColor = '#FF1493';
+                    break;
+                default:
+                    document.body.style.backgroundColor = '#222';
+                    document.querySelector('h1').style.color = 'white';
+                    document.querySelector('.score').style.color = 'white';
+            }
+        }
+        
+        // Update score display
+        function updateScore() {
+            document.getElementById('scoreValue').textContent = score;
+            
+            if (score >= 16) {
+                gameComplete = true;
+                setTimeout(() => {
+                    alert('🎉 Congratulations! You caught all the balls! 🎉');
+                }, 500);
+            }
+        }
+        
+        // Handle mouse/touch clicks on canvas
+        function handleCanvasClick(event) {
+            if (!isAnimating) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            // Get the actual displayed canvas dimensions
+            const displayWidth = parseFloat(canvas.style.width) || rect.width;
+            const displayHeight = parseFloat(canvas.style.height) || rect.height;
+            
+            // Convert mouse coordinates to canvas logical coordinates
+            const mouseX = (event.clientX - rect.left) * (displayWidth / rect.width);
+            const mouseY = (event.clientY - rect.top) * (displayHeight / rect.height);
+            
+            console.log('Click at:', mouseX, mouseY);
+            console.log('Canvas display size:', displayWidth, 'x', displayHeight);
+            console.log('Canvas rect size:', rect.width, 'x', rect.height);
+            
+            // Check if any ball was clicked (check all balls to find the closest one)
+            let closestBall = null;
+            let closestDistance = Infinity;
+            
+            for (let i = 0; i < balls.length; i++) {
+                const ball = balls[i];
+                const dx = mouseX - ball.x;
+                const dy = mouseY - ball.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                console.log(`Ball ${i} (${ball.color}) at (${ball.x.toFixed(1)}, ${ball.y.toFixed(1)}) distance: ${distance.toFixed(1)} vs radius: ${ball.radius}`);
+                
+                // Check if click is within ball (with generous detection)
+                if (distance <= ball.radius + 10) {
+                    if (distance < closestDistance) {
+                        closestDistance = distance;
+                        closestBall = i;
+                    }
+                }
+            }
+            
+            // Remove the closest ball that was clicked
+            if (closestBall !== null) {
+                const ball = balls[closestBall];
+                console.log('Ball clicked!', ball.color, 'at distance:', closestDistance.toFixed(1));
+                
+                // Play random animal sound
+                playAnimalSound();
+                
+                // Create explosion effect
+                ball.explode();
+                
+                // Change page color
+                changePageColor(ball.color);
+                
+                // Remove the ball
+                balls.splice(closestBall, 1);
+                
+                // Update score
+                score++;
+                updateScore();
+            } else {
+                console.log('No ball clicked - closest distances above threshold');
+            }
+        }
+        
+        // Animation loop
+        function animate() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Update ball positions
+            balls.forEach(ball => {
+                ball.update();
+            });
+            
+            // Check for ball-to-ball collisions
+            for (let i = 0; i < balls.length; i++) {
+                for (let j = i + 1; j < balls.length; j++) {
+                    if (balls[i].checkCollision(balls[j])) {
+                        balls[i].handleCollision(balls[j]);
+                    }
+                }
+            }
+            
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                if (particles[i].isDead()) {
+                    particles.splice(i, 1);
+                }
+            }
+            
+            // Draw all balls
+            balls.forEach(ball => {
+                ball.draw();
+            });
+            
+            // Draw particles
+            particles.forEach(particle => {
+                particle.draw();
+            });
+            
+            // Continue animation
+            if (isAnimating) {
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+        
+        // Control functions
+        function startAnimation() {
+            if (!isAnimating) {
+                // Initialize audio on first user interaction
+                if (!audioContext) {
+                    initAudio();
+                }
+                
+                isAnimating = true;
+                animate();
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+            }
+        }
+        
+        function stopAnimation() {
+            isAnimating = false;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        }
+        
+        function resetAnimation() {
+            stopAnimation();
+            
+            // Reset game state
+            score = 0;
+            gameComplete = false;
+            particles = [];
+            updateScore();
+            
+            // Reset page color
+            changePageColor('default');
+            
+            createBalls();
+            
+            // Clear canvas and draw initial state
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            balls.forEach(ball => ball.draw());
+        }
+        
+        // Handle window resize
+        let resizeTimeout;
+        function handleResize() {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                const oldWidth = canvas.style.width ? parseFloat(canvas.style.width) : canvas.width;
+                const oldHeight = canvas.style.height ? parseFloat(canvas.style.height) : canvas.height;
+                
+                const newDimensions = setCanvasSize();
+                
+                if (balls.length > 0) {
+                    scaleBalls(oldWidth, oldHeight, newDimensions.width, newDimensions.height);
+                }
+                
+                // Redraw if not animating
+                if (!isAnimating) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    balls.forEach(ball => ball.draw());
+                }
+            }, 100);
+        }
+        
+        // Event listeners
+        startBtn.addEventListener('click', startAnimation);
+        stopBtn.addEventListener('click', stopAnimation);
+        resetBtn.addEventListener('click', resetAnimation);
+        window.addEventListener('resize', handleResize);
+        
+        // Add click/touch listeners for the game
+        canvas.addEventListener('click', handleCanvasClick);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('click', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            handleCanvasClick(mouseEvent);
+        });
+        
+        // Make canvas cursor pointer to indicate it's clickable
+        canvas.style.cursor = 'crosshair';
+        
+        // Initialize
+        setCanvasSize();
+        createBalls();
+        balls.forEach(ball => ball.draw());
+        
+        // Auto-start animation
+        setTimeout(startAnimation, 1000);
+    </script>
+</body>
+</html>
